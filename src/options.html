@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Local Tab Groups settings</title>
+  <link rel="icon" href="icons/icon.svg">
+  <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="options.css">
+  <script type="module" src="options.js"></script>
+</head>
+<body>
+  <aside class="strip" aria-label="Groups">
+    <h1>Your tab groups</h1>
+    <p class="quiet">Open a group to change its name, colour or sites.</p>
+    <div id="custom"></div>
+    <button id="add">New group</button>
+    <h2>Built-in groups</h2>
+    <div id="builtin"></div>
+  </aside>
+
+  <main>
+    <section>
+      <h2>Sort the tabs you have open</h2>
+      <p class="quiet">New tabs are grouped as you open them. Tabs that were already open wait until you sort. Pinned tabs and groups you made yourself are never touched.</p>
+      <p class="actions"><button class="main" id="sort">Sort all windows</button> <span id="sorted" role="status" class="quiet"></span></p>
+    </section>
+
+    <section>
+      <h2>Try an address</h2>
+      <label for="try" class="quiet">Paste an address to see which group it would go to.</label>
+      <input type="text" id="try" placeholder="example.com/page" spellcheck="false" autocomplete="off">
+      <p id="tried" role="status"></p>
+    </section>
+
+    <section>
+      <h2>How tabs are grouped</h2>
+      <label class="check"><input type="checkbox" id="auto"> Group tabs automatically</label>
+      <label class="check"><input type="checkbox" id="collapse"> Collapse the other groups when I switch to a tab in one</label>
+      <label class="line">Tabs needed to start a group <input type="number" id="min" min="1" max="10"></label>
+      <p class="quiet">Sites you added to a group yourself never wait. A group for a single site always needs at least two tabs.</p>
+    </section>
+
+    <section>
+      <fieldset id="fallback">
+        <legend>When a site is in none of the groups</legend>
+        <label class="check"><input type="radio" name="fallback" value="guess-site"> Guess its category, or group it by site</label>
+        <label class="check"><input type="radio" name="fallback" value="site"> Group it by site</label>
+        <label class="check"><input type="radio" name="fallback" value="guess"> Guess its category, or leave it ungrouped</label>
+        <label class="check"><input type="radio" name="fallback" value="none"> Leave it ungrouped</label>
+      </fieldset>
+      <p class="quiet">Guesses use words in the address and page title. They are made on your computer.</p>
+    </section>
+
+    <section>
+      <h2>Never group these sites</h2>
+      <div id="never" class="group"></div>
+    </section>
+
+    <section>
+      <h2>Writing addresses</h2>
+      <dl>
+        <dt>example.com</dt><dd>the site and everything under it</dd>
+        <dt>example.com/news</dt><dd>one part of a site</dd>
+        <dt>amazon.*</dt><dd>every country’s version</dd>
+        <dt>10.0.0.*</dt><dd>a range of addresses</dd>
+        <dt>10.0.0.5:3000</dt><dd>one port</dd>
+        <dt>nas</dt><dd>any address with this word between its dots</dd>
+        <dt>title:invoice</dt><dd>any page with this in its title</dd>
+      </dl>
+      <p class="quiet">When several match, the most specific one wins, and yours win over built-in ones.</p>
+    </section>
+
+    <section>
+      <h2>Backup</h2>
+      <p class="quiet">Settings are kept in this Firefox profile only. Save a file to move them to another computer.</p>
+      <p class="actions">
+        <button id="export">Save to a file</button>
+        <button id="import">Load from a file</button>
+        <button id="reset">Restore defaults</button>
+        <input type="file" id="file" accept=".json,application/json" hidden>
+      </p>
+      <p id="backup" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>

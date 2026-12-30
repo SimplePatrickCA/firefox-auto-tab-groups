@@ -1,0 +1,15 @@
+body { width: 320px; font-size: 14px; }
+.auto { display: flex; gap: 10px; align-items: center; padding: 14px 16px; background: var(--strip); font-weight: 600; }
+.auto input { width: 16px; height: 16px; margin: 0; }
+section { padding: 14px 16px 0; }
+#where { margin-bottom: 12px; overflow-wrap: anywhere; }
+#where .quiet { display: block; margin-top: 4px; }
+#site label[for] { display: block; margin-bottom: 4px; }
+#target { width: 100%; }
+#scope { margin-top: 8px; display: grid; gap: 4px; }
+#scope label { display: flex; gap: 8px; align-items: center; overflow-wrap: anywhere; }
+.buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.buttons button { padding-inline: 6px; }
+#ungroup { grid-column: 1 / -1; }
+#result:not(:empty) { margin-top: 8px; }
+footer { padding: 12px 16px 14px; }

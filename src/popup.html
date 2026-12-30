@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Local Tab Groups</title>
+  <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="popup.css">
+  <script type="module" src="popup.js"></script>
+</head>
+<body>
+  <label class="auto"><input type="checkbox" id="auto"> Group tabs automatically</label>
+
+  <section id="site">
+    <p id="where"></p>
+    <label for="target">Always put this site in</label>
+    <select id="target"></select>
+    <div id="scope" hidden></div>
+  </section>
+
+  <section>
+    <div class="buttons">
+      <button class="main" id="sort">Sort this window</button>
+      <button id="sort-all">Sort all windows</button>
+      <button id="ungroup">Ungroup this window</button>
+    </div>
+    <p id="result" class="quiet" role="status"></p>
+  </section>
+
+  <footer><button class="text" id="settings">Edit groups and settings</button></footer>
+</body>
+</html>

@@ -1,0 +1,248 @@
+import { BUILTINS, COLORS, LOCAL_NETWORK_NOTE } from "./lib/groups.js";
+import { compile, decide, parsePattern, siteLabel } from "./lib/match.js";
+import { assignRule, defaults, load, look, newId, normalize, ruleLists, save } from "./lib/settings.js";
+import { chip, h, plural } from "./ui.js";
+
+const $ = (id) => document.getElementById(id);
+let settings = await load();
+const open = new Set(); // groups that are unfolded
+
+/**
+ * Applies one edit to the newest saved settings, then saves and redraws.
+ * Edits wait for each other, so two quick ones can't overwrite one another.
+ */
+let edits = Promise.resolve();
+function edit(change) {
+  const run = edits.then(async () => {
+    settings = await load();
+    change(settings);
+    settings = normalize(settings);
+    await save(settings);
+    draw();
+  });
+  edits = run.catch((e) => console.error("Local Tab Groups:", e));
+  return run;
+}
+
+const nameOf = (key) => (key === "never" ? "Never group these sites" : look(settings, key).title);
+
+// ------------------------------------------------------------------- groups
+
+function ruleEditor(key, list) {
+  const error = h("p", { class: "error", role: "alert", hidden: true });
+  const input = h("input", {
+    type: "text", placeholder: "Add a site, then press Enter", spellcheck: "false", autocomplete: "off",
+    "aria-label": `Add a site to ${nameOf(key)}`, "data-add": key, "data-focus": `add ${key}`,
+    onkeydown: (e) => { if (e.key === "Enter") add(); },
+    onblur: () => { if (input.value.trim()) add(); },
+  });
+  async function add() {
+    const typed = input.value.trim();
+    if (!typed) return;
+    // Several addresses can be pasted at once, one per line or space.
+    const words = typed.split(/[\s,]+/).filter(Boolean);
+    const several = !/^title:/i.test(typed) && words.every((x) => /[.:]/.test(x));
+    const parts = several ? words : [typed];
+    const bad = parts.map((p) => parsePattern(p).error).find(Boolean);
+    if (bad) {
+      error.textContent = bad;
+      error.hidden = false;
+      return;
+    }
+    input.value = "";
+    error.hidden = true;
+    await edit((s) => { for (const p of parts) assignRule(s, p, key); });
+    document.querySelector(`[data-add="${CSS.escape(key)}"]`)?.focus();
+  }
+  return [
+    h("ul", { class: "rules" }, list.map((rule) =>
+      h("li", {}, h("span", {}, rule),
+        h("button", { type: "button", "aria-label": `Remove ${rule}`, "data-focus": `remove ${rule}`, title: "Remove", onclick: () => edit((s) => { assignRule(s, rule, "auto"); }) }, "×")))),
+    input,
+    error,
+  ];
+}
+
+function groupBlock(key, style, { list, extra = [], count, off = false }) {
+  const find = (s) => (key.startsWith("c:") ? s.custom.find((g) => g.id === key.slice(2)) : s.builtin[key.slice(2)]);
+  return h("details", {
+    open: open.has(key), class: off ? "off" : "", "data-color": style.color, "data-key": key,
+    ontoggle: (e) => { if (e.target.open) open.add(key); else open.delete(key); },
+  },
+    h("summary", { "data-focus": `open ${key}` }, chip(style.title, style.color), h("span", { class: "count quiet" }, off ? "Off" : count)),
+    h("div", { class: "group" },
+      h("label", { class: "field" }, "Name",
+        h("input", { type: "text", value: style.title, maxLength: 60, "data-name": key, "data-focus": `name ${key}`,
+          onkeydown: (e) => { if (e.key === "Enter") e.target.blur(); },
+          onblur: (e) => {
+            const title = e.target.value.trim();
+            if (title && title !== style.title) edit((s) => { const g = find(s); if (g) g.title = title; });
+            else e.target.value = style.title;
+          } })),
+      h("fieldset", { class: "swatches" }, h("legend", {}, "Colour"),
+        COLORS.map((c) => h("input", {
+          type: "radio", name: `color-${key}`, value: c, title: c, "aria-label": c, "data-color": c, checked: c === style.color,
+          "data-focus": `color ${c} ${key}`,
+          onchange: () => edit((s) => { find(s).color = c; }),
+        }))),
+      ruleEditor(key, list),
+      extra));
+}
+
+// Redrawing between a mouse press and its release would swallow the click, for
+// example when leaving a name field by clicking a colour.
+let pressed = false;
+let waiting = false;
+addEventListener("pointerdown", () => { pressed = true; }, true);
+for (const type of ["pointerup", "pointercancel", "blur"]) {
+  addEventListener(type, (e) => {
+    if (type === "blur" && e.target !== window) return; // a field, not the window
+    setTimeout(() => {
+      pressed = false;
+      if (waiting) draw();
+    });
+  }, true);
+}
+
+function draw() {
+  if (pressed) {
+    waiting = true;
+    return;
+  }
+  waiting = false;
+  const { focus } = document.activeElement?.dataset ?? {};
+  const typed = document.activeElement?.type === "text" ? document.activeElement.value : null;
+  drawAll();
+  if (!focus) return;
+  const el = document.querySelector(`[data-focus="${CSS.escape(focus)}"]`);
+  if (el && typed !== null) el.value = typed; // keep what is being typed
+  el?.focus({ preventScroll: true });
+}
+
+function drawAll() {
+  $("custom").replaceChildren(...(settings.custom.length
+    ? settings.custom.map((g) => groupBlock(`c:${g.id}`, g, {
+        list: g.patterns,
+        count: plural(g.patterns.length, "site", "sites"),
+        extra: [h("button", { type: "button", onclick: () => edit((s) => { s.custom = s.custom.filter((x) => x.id !== g.id); }) }, "Delete group")],
+      }))
+    : [h("p", { class: "quiet" }, "You haven’t made any yet.")]));
+
+  $("builtin").replaceChildren(...BUILTINS.map((g) => {
+    const s = settings.builtin[g.id];
+    return groupBlock(`b:${g.id}`, s, {
+      list: s.extra, off: !s.enabled,
+      count: g.localNetwork ? "Private addresses" : plural(g.sites.length + s.extra.length, "site", "sites"),
+      extra: [
+        h("p", { class: "known quiet" }, g.localNetwork ? `Includes ${LOCAL_NETWORK_NOTE}.` : `Includes ${g.sites.join(", ")}.`),
+        h("button", { type: "button", "data-focus": `toggle ${g.id}`, onclick: () => edit((x) => { x.builtin[g.id].enabled = !s.enabled; }) },
+          s.enabled ? "Turn this group off" : "Turn this group on"),
+      ],
+    });
+  }));
+
+  $("never").replaceChildren(...ruleEditor("never", settings.never).flat());
+  $("auto").checked = settings.auto;
+  $("collapse").checked = settings.collapseOthers;
+  $("min").value = settings.minTabs;
+  for (const r of document.querySelectorAll("[name=fallback]")) r.checked = r.value === settings.fallback;
+  tryAddress();
+}
+
+async function addGroup(site = "") {
+  const id = newId();
+  open.add(`c:${id}`);
+  await edit((s) => {
+    const used = new Set(s.custom.map((g) => g.color));
+    s.custom.push({ id, title: "New group", color: COLORS.find((c) => !used.has(c)) ?? "blue", patterns: [] });
+    if (site) assignRule(s, site, `c:${id}`);
+  });
+  const name = document.querySelector(`[data-name="c:${id}"]`);
+  name?.scrollIntoView({ block: "center" });
+  name?.select();
+}
+$("add").addEventListener("click", () => addGroup());
+
+// -------------------------------------------------------------- other settings
+
+$("auto").addEventListener("change", (e) => edit((s) => { s.auto = e.target.checked; }));
+$("collapse").addEventListener("change", (e) => edit((s) => { s.collapseOthers = e.target.checked; }));
+$("min").addEventListener("change", (e) => edit((s) => { s.minTabs = Math.min(10, Math.max(1, Math.round(e.target.valueAsNumber) || 1)); }));
+$("fallback").addEventListener("change", (e) => edit((s) => { s.fallback = e.target.value; }));
+
+$("sort").addEventListener("click", async () => {
+  const { moved } = await browser.runtime.sendMessage({ type: "sortAll" });
+  $("sorted").textContent = moved ? `Moved ${plural(moved, "tab", "tabs")}.` : "Everything is already in place.";
+});
+
+function tryAddress() {
+  const typed = $("try").value.trim();
+  if (!typed) return $("tried").replaceChildren();
+  const url = /^[a-z][a-z0-9+.-]*:/i.test(typed) && !/^[^/]+:\d/.test(typed) ? typed : `http://${typed}`;
+  const d = decide({ url, title: "" }, compile(settings));
+  const style = look(settings, d.key) ?? (d.how === "site" ? { title: siteLabel(d.site) } : null);
+  const why = {
+    yours: ` because you added ${d.rule}`,
+    builtin: d.rule ? ` because it includes ${d.rule}` : " because it’s a private address",
+    guess: ", a guess from the address. The page title may change it.",
+    site: settings.fallback === "guess-site" && d.site !== "file:"
+      ? ", its own group, unless the page title suggests a category." : ", its own group.",
+  }[d.how];
+  if (style) return $("tried").replaceChildren("Goes in ", chip(style.title, style.color), why);
+  $("tried").replaceChildren({
+    skip: "That isn’t a web address.",
+    never: `Stays ungrouped because you added ${d.rule}.`,
+  }[d.how] ?? "Stays ungrouped.");
+}
+$("try").addEventListener("input", tryAddress);
+
+// ------------------------------------------------------------------- backup
+
+$("export").addEventListener("click", async () => {
+  const blob = new Blob([JSON.stringify(await load(), null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  h("a", { href: url, download: "local-tab-groups.json" }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+});
+$("import").addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", async () => {
+  const [file] = $("file").files;
+  $("file").value = "";
+  if (!file) return;
+  let data;
+  try {
+    data = JSON.parse(await file.text());
+  } catch { /* handled below */ }
+  if (!data?.builtin && !data?.custom) {
+    $("backup").textContent = "That file doesn’t hold Local Tab Groups settings. Choose one made with “Save to a file”.";
+    return;
+  }
+  await edit((s) => { Object.assign(s, normalize(data)); });
+  const rules = ruleLists(settings).reduce((n, [, l]) => n + l.length, 0);
+  $("backup").textContent = `Loaded ${plural(settings.custom.length, "group", "groups")} and ${plural(rules, "address", "addresses")}.`;
+});
+$("reset").addEventListener("click", async () => {
+  if (!confirm("Restore the default settings? This deletes your own groups and every site you added.")) return;
+  await edit((s) => { Object.assign(s, defaults()); });
+  $("backup").textContent = "Defaults restored.";
+});
+
+// Changes made elsewhere (the popup, the tab menu, another settings tab).
+browser.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local" || !changes.settings) return;
+  const next = normalize(changes.settings.newValue);
+  if (JSON.stringify(next) === JSON.stringify(settings)) return;
+  settings = next;
+  draw();
+});
+
+draw();
+
+const fromMenu = () => {
+  const m = /^#new=(.*)$/.exec(location.hash);
+  if (!m) return;
+  history.replaceState(null, "", location.pathname);
+  addGroup(decodeURIComponent(m[1]));
+};
+addEventListener("hashchange", fromMenu);
+fromMenu();

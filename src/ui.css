@@ -1,0 +1,61 @@
+/* Group colours are the ones Firefox itself uses for tab groups. */
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#ffffff, #1c1b22);
+  --strip: light-dark(#f0f0f4, #2b2a33);
+  --row: light-dark(#ffffff, #42414d);
+  --ink: light-dark(#15141a, #fbfbfe);
+  --quiet: light-dark(#5b5b66, #bfbfc9);
+  --line: light-dark(#cfcfd8, #52525e);
+  --focus: light-dark(#0062fa, #00cadb);
+  --error: light-dark(#b0123b, #ff9aa2);
+  font: 15px/1.45 system-ui, sans-serif;
+}
+[data-color="blue"]   { --c: light-dark(#455fe7, #7bb2ff); --on: light-dark(#fff, #111524); }
+[data-color="cyan"]   { --c: light-dark(#0a809f, #4cc4e1); --on: light-dark(#fff, #011c23); }
+[data-color="green"]  { --c: light-dark(#008865, #4acca6); --on: light-dark(#fff, #001e12); }
+[data-color="yellow"] { --c: light-dark(#b26100, #f3a81e); --on: light-dark(#fff, #270f00); }
+[data-color="orange"] { --c: light-dark(#cd4208, #ff9565); --on: light-dark(#fff, #250e0b); }
+[data-color="red"]    { --c: light-dark(#c52d4f, #ff8998); --on: light-dark(#fff, #211014); }
+[data-color="pink"]   { --c: light-dark(#b32e9f, #f585d3); --on: light-dark(#fff, #1e111b); }
+[data-color="purple"] { --c: light-dark(#9540c8, #d490ff); --on: light-dark(#fff, #1a1220); }
+[data-color="grey"]   { --c: light-dark(#515054, #949297); --on: light-dark(#fff, #121114); }
+
+*, ::before, ::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--ink); }
+h1, h2, p { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+button, select, input[type="text"], input[type="number"] {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--page);
+  padding: 6px 10px;
+  min-height: 34px;
+}
+button { cursor: pointer; }
+button:hover { background: var(--strip); }
+button.main { background: var(--ink); color: var(--page); border-color: var(--ink); font-weight: 600; }
+button.main:hover { opacity: .86; }
+button.text { border: 0; background: none; padding: 4px 0; min-height: 0; text-decoration: underline; text-underline-offset: 3px; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
+
+.chip {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--c, var(--line));
+  color: var(--on, var(--ink));
+  /* the shape of Firefox's own group labels */
+  border-radius: 12px 12px 12px 3px;
+  vertical-align: middle;
+  padding: 2px 9px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.quiet { color: var(--quiet); }
+.error { color: var(--error); }
