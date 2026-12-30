@@ -14,7 +14,7 @@ The settings page, with a group of your own at the top left:
 
 The pictures use sample pages.
 
-Needs Firefox 140 or later on desktop. Tested on Firefox 162.0.2 and ESR 153.9.0 (Linux).
+Needs Firefox 142 or later on desktop. Tested on Firefox 162.0.2 and ESR 153.9.0 (Linux).
 
 ## How a tab gets its group
 
@@ -59,7 +59,7 @@ npm run package   # writes dist/local-tab-groups.zip, needs the zip command
 Regular Firefox only keeps extensions signed by Mozilla. Signing is free, and the extension doesn't have to be listed publicly.
 
 1. Sign in at <https://addons.mozilla.org/developers/> and click **Submit a New Add-on**.
-2. Choose **On your own**, then upload the zip. The validator may warn about Firefox for Android. That warning is harmless, because this extension is for desktop only.
+2. Choose **On your own**, then upload the zip. If you're asked about platforms, choose Firefox and leave Firefox for Android out: tab groups are for desktop.
 3. When asked about source code, answer **No**. Nothing here is minified or generated.
 4. Mozilla emails you when it's signed. Open the version's page, right-click the file link, and choose **Save Link As…**.
 5. In Firefox, open `about:addons`, click the gear, choose **Install Add-on From File…**, and pick the `.xpi`.
