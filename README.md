@@ -96,3 +96,7 @@ This works in Firefox ESR, Developer Edition and Nightly.
 - `src/background.js`: watches tabs and applies the plan.
 - `src/options.*`, `src/popup.*`: the interface.
 - `tests/`: run with `npm test` (Node 22 or later, nothing to install).
+
+## License
+
+[MIT](LICENSE)
