@@ -1,7 +1,8 @@
 // Watches tabs and applies the plan from lib/plan.js.
 
 import { BUILTINS, COLORS } from "./lib/groups.js";
-import { compile, decideAll, parseAddress, siteLabel } from "./lib/match.js";
+import { learnDrag, ruleFor, unlearnDrag } from "./lib/learn.js";
+import { compile, decide, decideAll, parseAddress, siteLabel } from "./lib/match.js";
 import { plan } from "./lib/plan.js";
 import { assignRule, load, look, normalize, save } from "./lib/settings.js";
 
@@ -37,7 +38,9 @@ async function recall() {
 }
 const remember = (memory) => browser.storage.session.set({ memory });
 
-async function forgetClosedTabs(memory) {
+/** Clears out closed tabs, but only once enough have piled up to matter. */
+async function forgetClosedTabs(memory, openHere) {
+  if (Object.keys(memory.placed).length < openHere * 2 + 100) return;
   const open = new Set((await browser.tabs.query({})).map((t) => String(t.id)));
   for (const map of [memory.placed, memory.held]) {
     for (const id of Object.keys(map)) if (!open.has(id)) delete map[id];
@@ -64,14 +67,54 @@ function identify(groups, tabs, memory, settings) {
   return result;
 }
 
-function noticeManualMoves(tabs, memory) {
+/** Spots tabs the user has moved, holds them in place, and learns from them. */
+async function noticeManualMoves(tabs, groupKeys, memory) {
+  const moves = [];
   for (const t of tabs) {
+    const from = memory.placed[t.id];
+    const wasMoved = from !== undefined && from !== t.groupId;
+    if (!wasMoved && !(t.id in memory.held)) continue;
     const site = parseAddress(t.url)?.site ?? null;
     // Going to another site ends the hold; a blank or internal page doesn't.
     if (t.id in memory.held && site && memory.held[t.id] !== site) delete memory.held[t.id];
-    else if (t.id in memory.placed && memory.placed[t.id] !== t.groupId) memory.held[t.id] = site;
+    else if (wasMoved) {
+      memory.held[t.id] = site;
+      moves.push({ tab: t, from });
+    }
   }
+  if (moves.length) await learnFrom(moves, groupKeys);
 }
+
+async function learnFrom(moves, groupKeys) {
+  const { settings } = await current();
+  if (!settings.learn) return;
+  const next = structuredClone(settings);
+  const { leaning = {} } = await browser.storage.local.get("leaning");
+  const leaningBefore = JSON.stringify(leaning);
+  const rules = compile(settings);
+  const seen = new Set();
+  let learned = false;
+  for (const { tab, from } of moves) {
+    const host = ruleFor(parseAddress(tab.url));
+    // Nothing from private windows is ever saved.
+    if (!host || tab.incognito || tab.pinned || seen.has(host)) continue;
+    seen.add(host); // several tabs of one site dragged together count once
+    const decision = decide({ url: tab.url, title: tab.title }, rules);
+    if (tab.groupId !== NONE) {
+      const key = groupKeys.get(tab.groupId);
+      if (learnDrag({ settings: next, leaning, host, key, decision }) === "learned") learned = true;
+    } else if (groupKeys.has(from)) { // not when the whole group was dissolved
+      if (unlearnDrag({ settings: next, host, key: groupKeys.get(from), decision })) learned = true;
+    }
+  }
+  if (JSON.stringify(leaning) !== leaningBefore) await browser.storage.local.set({ leaning });
+  if (!learned) return;
+  const saved = normalize(next);
+  quietSave = JSON.stringify(saved);
+  cache = { settings: saved, rules: compile(saved) };
+  await save(saved);
+}
+let quietSave = null; // settings saved by learning, which move no other tabs
 
 // ------------------------------------------------------------------ sorting
 
@@ -95,15 +138,17 @@ async function sortWindow(windowId, { dirty = null, fresh = false, adopt = false
   const win = await browser.windows.get(windowId).catch(() => null);
   if (win?.type !== "normal") return { moved: 0 };
 
-  const { settings, rules } = await current();
-  const memory = await recall();
-  await forgetClosedTabs(memory);
-  const tabs = await browser.tabs.query({ windowId });
-  const groups = await browser.tabGroups.query({ windowId });
+  const { settings } = await current();
+  const [memory, tabs, groups] = await Promise.all([
+    recall(), browser.tabs.query({ windowId }), browser.tabGroups.query({ windowId }),
+  ]);
+  const memoryBefore = JSON.stringify(memory);
+  await forgetClosedTabs(memory, tabs.length);
   const groupKeys = identify(groups, tabs, memory, settings);
 
+  await noticeManualMoves(tabs, groupKeys, memory);
   if (fresh) for (const t of tabs) delete memory.held[t.id];
-  else noticeManualMoves(tabs, memory);
+  const { rules } = await current(); // may just have learned something
 
   const held = new Set(tabs.filter((t) => t.id in memory.held).map((t) => t.id));
   const { moves, ungroup, decisions } = plan({
@@ -130,8 +175,8 @@ async function sortWindow(windowId, { dirty = null, fresh = false, adopt = false
     }
   }
 
-  for (const t of await browser.tabs.query({ windowId })) memory.placed[t.id] = t.groupId;
-  await remember(memory);
+  for (const t of moved ? await browser.tabs.query({ windowId }) : tabs) memory.placed[t.id] = t.groupId;
+  if (JSON.stringify(memory) !== memoryBefore) await remember(memory);
   if (moved) await collapseOthers(windowId);
   return { moved };
 }
@@ -202,12 +247,41 @@ function flush() {
   });
 }
 
+// Tabs that changed group, by us or by the user. Ours already match our notes,
+// so the check ends there without asking Firefox for anything.
+const regrouped = new Map(); // tab id -> { windowId, groupId }
+let moveTimer = null;
+
+function checkMoves() {
+  moveTimer = null;
+  const batch = [...regrouped];
+  regrouped.clear();
+  enqueue(async () => {
+    const { settings } = await current();
+    const memory = await recall();
+    const windows = new Set(batch
+      .filter(([id, t]) => id in memory.placed && memory.placed[id] !== t.groupId)
+      .map(([, t]) => t.windowId));
+    for (const windowId of windows) {
+      const tabs = await browser.tabs.query({ windowId });
+      const groups = await browser.tabGroups.query({ windowId });
+      await noticeManualMoves(tabs, identify(groups, tabs, memory, settings), memory);
+      for (const t of tabs) if (t.id in memory.placed) memory.placed[t.id] = t.groupId;
+    }
+    if (windows.size) await remember(memory);
+  });
+}
+
 browser.tabs.onCreated.addListener(mark);
 browser.tabs.onUpdated.addListener(
   (_id, info, tab) => {
     if (info.url || info.status === "complete") mark(tab);
+    if (info.groupId !== undefined && !quiet) {
+      regrouped.set(tab.id, { windowId: tab.windowId, groupId: info.groupId });
+      moveTimer ??= setTimeout(checkMoves, 350);
+    }
   },
-  { properties: ["url", "status"] },
+  { properties: ["url", "status", "groupId"] },
 );
 browser.tabs.onAttached.addListener((tabId) => {
   enqueue(async () => {
@@ -217,7 +291,24 @@ browser.tabs.onAttached.addListener((tabId) => {
     mark(await browser.tabs.get(tabId).catch(() => null));
   });
 });
-browser.tabs.onActivated.addListener(({ windowId }) => enqueue(() => collapseOthers(windowId)));
+
+// Firefox wakes a sleeping extension for every event it listens to, so only
+// listen for tab switches when "collapse the other groups" is on. Firefox notes
+// what to wake for while this script first runs, before settings can be loaded.
+// localStorage can be read at once, so it holds a copy of that one setting.
+const FOLLOW = "collapseOthers";
+const onActivated = ({ windowId }) => enqueue(() => collapseOthers(windowId));
+if (localStorage.getItem(FOLLOW)) browser.tabs.onActivated.addListener(onActivated);
+
+async function listenForSwitches() {
+  const on = (await current()).settings.collapseOthers;
+  if (on) localStorage.setItem(FOLLOW, "1");
+  else localStorage.removeItem(FOLLOW);
+  const listening = browser.tabs.onActivated.hasListener(onActivated);
+  if (on && !listening) browser.tabs.onActivated.addListener(onActivated);
+  if (!on && listening) browser.tabs.onActivated.removeListener(onActivated);
+}
+listenForSwitches();
 
 browser.runtime.onStartup.addListener(() => {
   quiet = true;
@@ -242,6 +333,12 @@ browser.storage.onChanged.addListener((changes, area) => {
   const before = normalize(changes.settings.oldValue);
   const after = normalize(changes.settings.newValue);
   cache = { settings: after, rules: compile(after) };
+  // A remembered drag is for next time: it changes no menu and moves no tab.
+  if (JSON.stringify(after) === quietSave) {
+    quietSave = null;
+    return;
+  }
+  listenForSwitches();
   buildMenus();
   enqueue(() => applyChange(before, after));
 });
@@ -301,10 +398,7 @@ async function assign({ pattern, target, windowId }) {
 
 // -------------------------------------------------------------------- menus
 
-const siteForMenu = (tab) => {
-  const a = parseAddress(tab?.url);
-  return a && !a.file ? a.host + (a.port && `:${a.port}`) : null;
-};
+const siteForMenu = (tab) => ruleFor(parseAddress(tab?.url));
 
 let building = Promise.resolve();
 function buildMenus() {

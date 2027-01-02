@@ -4,6 +4,8 @@
 import { BUILTINS, BUILTIN_BY_ID, COLORS } from "./groups.js";
 import { parsePattern } from "./match.js";
 
+const MOST_LEARNED = 300;
+
 export const FALLBACKS = ["guess-site", "guess", "site", "none"];
 
 export function defaults() {
@@ -13,11 +15,13 @@ export function defaults() {
     fallback: "guess-site",
     minTabs: 1,
     collapseOthers: false,
+    learn: true,
     custom: [],
     builtin: Object.fromEntries(
       BUILTINS.map((g) => [g.id, { enabled: true, title: g.title, color: g.color, extra: [] }]),
     ),
     never: [],
+    learned: [], // which of the rules above came from dragging tabs, oldest first
   };
 }
 
@@ -36,12 +40,13 @@ export function normalize(raw) {
   // Version 1 saved its default of 2 even for people who never chose it.
   if (raw.version === 1 && raw.minTabs === 2) raw = { ...raw, minTabs: d.minTabs };
   const seen = new Set();
-  return {
+  const settings = {
     version: 2,
     auto: bool(raw.auto, d.auto),
     fallback: FALLBACKS.includes(raw.fallback) ? raw.fallback : d.fallback,
     minTabs: Number.isInteger(raw.minTabs) && raw.minTabs >= 1 && raw.minTabs <= 10 ? raw.minTabs : d.minTabs,
     collapseOthers: bool(raw.collapseOthers, d.collapseOthers),
+    learn: bool(raw.learn, d.learn),
     custom: (Array.isArray(raw.custom) ? raw.custom : []).slice(0, 200).flatMap((g) => {
       if (!g || typeof g !== "object") return [];
       const id = /^[\w-]{1,64}$/.test(g.id) && !seen.has(g.id) ? g.id : newId();
@@ -58,7 +63,11 @@ export function normalize(raw) {
       }];
     })),
     never: patterns(raw.never),
+    learned: [],
   };
+  const rules = new Set(ruleLists(settings).flatMap(([, list]) => list));
+  settings.learned = patterns(raw.learned).filter((rule) => rules.has(rule));
+  return settings;
 }
 
 export const newId = () => crypto.randomUUID().slice(0, 8);
@@ -80,8 +89,11 @@ export function ruleLists(settings) {
   ];
 }
 
-/** Moves a rule to `target` ("auto" removes it), so it is only ever in one list. */
-export function assignRule(settings, pattern, target) {
+/**
+ * Moves a rule to `target` ("auto" removes it), so it is only ever in one list.
+ * `learned` marks it as coming from a dragged tab rather than from a choice.
+ */
+export function assignRule(settings, pattern, target, { learned = false } = {}) {
   const { text: rule, error } = parsePattern(pattern);
   if (error) return error;
   for (const [key, list] of ruleLists(settings)) {
@@ -90,6 +102,11 @@ export function assignRule(settings, pattern, target) {
     if (key === target) list.push(rule);
   }
   if (target.startsWith("b:")) settings.builtin[target.slice(2)].enabled = true;
+  settings.learned = settings.learned.filter((x) => x !== rule);
+  if (learned) {
+    settings.learned.push(rule);
+    if (settings.learned.length > MOST_LEARNED) assignRule(settings, settings.learned[0], "auto");
+  }
   return null;
 }
 

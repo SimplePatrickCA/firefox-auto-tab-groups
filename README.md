@@ -35,6 +35,20 @@ Groups 1 to 3 appear with their first tab. A group for a single site needs two, 
 - Tabs that were already open when you installed it, until you sort or open a tab that belongs with them.
 - Your layout after a restart.
 
+## Learning from you
+
+Drag a tab into a group and the extension remembers where that site belongs.
+
+- A site on no built-in list is remembered after one drag. That includes sites that were guessed wrong.
+- A site on a built-in list, such as GitHub, takes two drags to the same group. Moving one tab once doesn't redirect the whole site.
+- Addresses you typed or chose from a menu are never changed by dragging.
+- Dragging a tab out of a group forgets the site, if dragging is what put it there.
+- It remembers the exact host, such as `docs.google.com`, not all of `google.com`.
+- Other open tabs of that site stay where they are until you sort.
+- Nothing is remembered from private windows, or for groups made in Firefox itself. To use one of those, add a group with the same name in the settings.
+
+Remembered sites are marked in the settings, where you can remove them one by one or all at once, or turn this off. At most 300 are kept, and the oldest go first.
+
 ## Sorting by hand
 
 Click the toolbar button for **Sort this window**, **Sort all windows** or **Ungroup this window**. `Alt+Shift+G` sorts the current window, and so does the tab right-click menu.
@@ -77,7 +91,7 @@ This works in Firefox ESR, Developer Edition and Nightly.
 
 - No host permissions, no content scripts, no sync storage, no remote code, no dependencies.
 - The content security policy in `manifest.json` sets `default-src 'none'` and `connect-src 'none'`, so Firefox itself blocks network requests from the extension's pages.
-- Settings are in `storage.local`. Which tabs you moved by hand is in `storage.session`, which is memory only.
+- Settings, including remembered sites, are in `storage.local`. Which tabs you moved by hand is in `storage.session`, which is memory only.
 
 | Permission | Why |
 | --- | --- |
@@ -87,11 +101,18 @@ This works in Firefox ESR, Developer Edition and Nightly.
 | `menus` | The tab right-click menu |
 | `publicSuffix` | Firefox's offline list of domain endings. Older versions ignore it and use a short built-in list |
 
+## Resource use
+
+The extension has no timers running in the background and never reads page contents. It wakes when a tab is opened, loads a page or changes group, and Firefox puts it to sleep when idle. Switching tabs doesn't wake it unless "Collapse the other groups" is on.
+
+With 300 tabs open, one page load cost about 7 ms of CPU time in the extension's process on the test machine (33 ms in version 1.1.1).
+
 ## Files
 
 - `src/lib/groups.js`: built-in groups, sites and guess words. Edit this to change the defaults.
 - `src/lib/match.js`: which group an address belongs to.
 - `src/lib/plan.js`: which tabs should move.
+- `src/lib/learn.js`: what a dragged tab teaches.
 - `src/lib/settings.js`: loading, checking and saving settings.
 - `src/background.js`: watches tabs and applies the plan.
 - `src/options.*`, `src/popup.*`: the interface.

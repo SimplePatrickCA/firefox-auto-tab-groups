@@ -57,6 +57,7 @@ function ruleEditor(key, list) {
   return [
     h("ul", { class: "rules" }, list.map((rule) =>
       h("li", {}, h("span", {}, rule),
+        settings.learned.includes(rule) && h("span", { class: "from quiet" }, "remembered"),
         h("button", { type: "button", "aria-label": `Remove ${rule}`, "data-focus": `remove ${rule}`, title: "Remove", onclick: () => edit((s) => { assignRule(s, rule, "auto"); }) }, "×")))),
     input,
     error,
@@ -144,6 +145,9 @@ function drawAll() {
   $("never").replaceChildren(...ruleEditor("never", settings.never).flat());
   $("auto").checked = settings.auto;
   $("collapse").checked = settings.collapseOthers;
+  $("learn").checked = settings.learn;
+  $("forget-line").hidden = !settings.learned.length;
+  $("forget").textContent = `Forget ${plural(settings.learned.length, "remembered site", "remembered sites")}`;
   $("min").value = settings.minTabs;
   for (const r of document.querySelectorAll("[name=fallback]")) r.checked = r.value === settings.fallback;
   tryAddress();
@@ -167,6 +171,11 @@ $("add").addEventListener("click", () => addGroup());
 
 $("auto").addEventListener("change", (e) => edit((s) => { s.auto = e.target.checked; }));
 $("collapse").addEventListener("change", (e) => edit((s) => { s.collapseOthers = e.target.checked; }));
+$("learn").addEventListener("change", (e) => edit((s) => { s.learn = e.target.checked; }));
+$("forget").addEventListener("click", async () => {
+  await edit((s) => { for (const rule of [...s.learned]) assignRule(s, rule, "auto"); });
+  await browser.storage.local.remove("leaning");
+});
 $("min").addEventListener("change", (e) => edit((s) => { s.minTabs = Math.min(10, Math.max(1, Math.round(e.target.valueAsNumber) || 1)); }));
 $("fallback").addEventListener("change", (e) => edit((s) => { s.fallback = e.target.value; }));
 
@@ -182,7 +191,7 @@ function tryAddress() {
   const d = decide({ url, title: "" }, compile(settings));
   const style = look(settings, d.key) ?? (d.how === "site" ? { title: siteLabel(d.site) } : null);
   const why = {
-    yours: ` because you added ${d.rule}`,
+    yours: settings.learned.includes(d.rule) ? " because you dragged it there before" : ` because you added ${d.rule}`,
     builtin: d.rule ? ` because it includes ${d.rule}` : " because it’s a private address",
     guess: ", a guess from the address. The page title may change it.",
     site: settings.fallback === "guess-site" && d.site !== "file:"
@@ -224,6 +233,7 @@ $("file").addEventListener("change", async () => {
 $("reset").addEventListener("click", async () => {
   if (!confirm("Restore the default settings? This deletes your own groups and every site you added.")) return;
   await edit((s) => { Object.assign(s, defaults()); });
+  await browser.storage.local.remove("leaning");
   $("backup").textContent = "Defaults restored.";
 });
 
