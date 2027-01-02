@@ -1,3 +1,5 @@
+<img src="src/icons/icon.svg" width="72" alt="">
+
 # Local Tab Groups
 
 A Firefox extension that sorts tabs into Firefox's own colour-coded tab groups. It works with horizontal and vertical tabs, and runs entirely on your computer.

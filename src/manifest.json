@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Local Tab Groups",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Sorts your tabs into colour-coded groups by site and topic. Works entirely on your computer and never connects to anything.",
   "browser_specific_settings": {
     "gecko": {
