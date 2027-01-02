@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { BUILTINS } from "../src/lib/groups.js";
 import { learnDrag, ruleFor, unlearnDrag } from "../src/lib/learn.js";
-import { compile, decide, decideAll, matches, parseAddress, parsePattern, siteOf } from "../src/lib/match.js";
+import { compile, decide, decideAll, hostLabel, matches, parseAddress, parsePattern, siteOf } from "../src/lib/match.js";
 import { assignRule, defaults, normalize } from "../src/lib/settings.js";
 import { plan } from "../src/lib/plan.js";
 
@@ -245,4 +245,10 @@ test("looking rules up by host gives the same answers as trying each one", () =>
     const best = everything.filter((r) => matches(r.pat, addr, "")).sort((a, b) => b.pat.rank - a.pat.rank)[0];
     assert.equal(at(url).key, best.key, url);
   }
+});
+
+test("hosts are shown in full", () => {
+  assert.equal(hostLabel("en.wikipedia.org"), "en.wikipedia.org");
+  assert.equal(hostLabel("github.com"), "github.com");
+  assert.equal(hostLabel("10.0.0.5"), "10.0.0.5");
 });

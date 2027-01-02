@@ -8,24 +8,24 @@
   <script type="module" src="popup.js"></script>
 </head>
 <body>
-  <label class="auto"><input type="checkbox" id="auto"> Group tabs automatically</label>
-
-  <section id="site">
+  <section id="site" hidden>
+    <h1 id="host"></h1>
     <p id="where"></p>
     <label for="target">Always put this site in</label>
     <select id="target"></select>
     <div id="scope" hidden></div>
   </section>
 
-  <section>
-    <div class="buttons">
-      <button class="main" id="sort">Sort this window</button>
-      <button id="sort-all">Sort all windows</button>
-      <button id="ungroup">Ungroup this window</button>
-    </div>
+  <section class="sorting">
+    <button class="main" id="sort">Sort this window</button>
+    <button id="sort-all">Sort all windows</button>
+    <button id="ungroup">Ungroup</button>
     <p id="result" class="quiet" role="status"></p>
   </section>
 
-  <footer><button class="text" id="settings">Edit groups and settings</button></footer>
+  <footer>
+    <label><input type="checkbox" role="switch" id="auto"> Group automatically</label>
+    <button class="plain" id="settings">Settings</button>
+  </footer>
 </body>
 </html>
