@@ -5,7 +5,8 @@ import { chip, h, plural } from "./ui.js";
 
 const $ = (id) => document.getElementById(id);
 let settings = await load();
-const open = new Set(); // groups that are unfolded
+let helpOpen = false; // "What can I type?"
+let view = "general"; // or "never", "backup", or the key of a group
 
 /**
  * Applies one edit to the newest saved settings, then saves and redraws.
@@ -24,7 +25,7 @@ function edit(change) {
   return run;
 }
 
-const nameOf = (key) => (key === "never" ? "Never group these sites" : look(settings, key).title);
+const nameOf = (key) => (key === "never" ? "sites to leave alone" : look(settings, key).title);
 
 // ------------------------------------------------------------------- groups
 
@@ -54,41 +55,84 @@ function ruleEditor(key, list) {
     await edit((s) => { for (const p of parts) assignRule(s, p, key); });
     document.querySelector(`[data-add="${CSS.escape(key)}"]`)?.focus();
   }
+  const help = $("address-help").content.cloneNode(true);
+  const details = help.querySelector("details");
+  details.open = helpOpen;
+  details.addEventListener("toggle", () => { helpOpen = details.open; });
   return [
+    h("div", { class: "adder" }, input, h("button", { type: "button", "data-focus": `adding ${key}`, onclick: add }, "Add")),
+    error,
     h("ul", { class: "rules" }, list.map((rule) =>
       h("li", {}, h("span", {}, rule),
         settings.learned.includes(rule) && h("span", { class: "from quiet" }, "remembered"),
         h("button", { type: "button", "aria-label": `Remove ${rule}`, "data-focus": `remove ${rule}`, title: "Remove", onclick: () => edit((s) => { assignRule(s, rule, "auto"); }) }, "×")))),
-    input,
-    error,
+    help,
   ];
 }
 
-function groupBlock(key, style, { list, extra = [], count, off = false }) {
-  const find = (s) => (key.startsWith("c:") ? s.custom.find((g) => g.id === key.slice(2)) : s.builtin[key.slice(2)]);
-  return h("details", {
-    open: open.has(key), class: off ? "off" : "", "data-color": style.color, "data-key": key,
-    ontoggle: (e) => { if (e.target.open) open.add(key); else open.delete(key); },
-  },
-    h("summary", { "data-focus": `open ${key}` }, chip(style.title, style.color), h("span", { class: "count quiet" }, off ? "Off" : count)),
-    h("div", { class: "group" },
-      h("label", { class: "field" }, "Name",
-        h("input", { type: "text", value: style.title, maxLength: 60, "data-name": key, "data-focus": `name ${key}`,
-          onkeydown: (e) => { if (e.key === "Enter") e.target.blur(); },
-          onblur: (e) => {
-            const title = e.target.value.trim();
-            if (title && title !== style.title) edit((s) => { const g = find(s); if (g) g.title = title; });
-            else e.target.value = style.title;
-          } })),
-      h("fieldset", { class: "swatches" }, h("legend", {}, "Colour"),
-        COLORS.map((c) => h("input", {
-          type: "radio", name: `color-${key}`, value: c, title: c, "aria-label": c, "data-color": c, checked: c === style.color,
-          "data-focus": `color ${c} ${key}`,
-          onchange: () => edit((s) => { find(s).color = c; }),
-        }))),
-      ruleEditor(key, list),
-      extra));
+function groupItem(key, style, count, off = false) {
+  return h("button", {
+    type: "button", class: off ? "item off" : "item", "data-view": key, "data-focus": `view ${key}`,
+    "aria-label": `${style.title}, ${off ? "off" : plural(count, "site", "sites")}`,
+  }, chip(style.title, style.color), h("span", { class: "count quiet" }, off ? "Off" : count));
 }
+
+/** The panel for one group. */
+function groupPanel(key) {
+  const yours = key.startsWith("c:");
+  const id = key.slice(2);
+  const find = (s) => (yours ? s.custom.find((g) => g.id === id) : s.builtin[id]);
+  const style = find(settings);
+  const preset = BUILTINS.find((g) => !yours && g.id === id);
+  const list = yours ? style.patterns : style.extra;
+
+  const name = h("span", { class: "name", "data-value": style.title });
+  name.append(h("input", {
+    type: "text", value: style.title, maxLength: 60, size: 1, spellcheck: "false", "aria-label": "Group name",
+    "data-name": key, "data-focus": `name ${key}`,
+    oninput: (e) => { name.dataset.value = e.target.value; },
+    onkeydown: (e) => { if (e.key === "Enter") e.target.blur(); },
+    onblur: (e) => {
+      const title = e.target.value.trim();
+      if (title && title !== style.title) edit((s) => { const g = find(s); if (g) g.title = title; });
+      else name.dataset.value = e.target.value = style.title;
+    },
+  }));
+
+  return [
+    h("div", { class: "title" }, name, yours
+      ? h("button", { type: "button", id: "delete", "data-focus": "delete", onclick: () => {
+          if (list.length && !confirm(`Delete “${style.title}” and the ${plural(list.length, "site", "sites")} in it?`)) return;
+          view = "general";
+          edit((s) => { s.custom = s.custom.filter((g) => g.id !== id); });
+        } }, "Delete group")
+      : h("label", { class: "power" }, "Use this group", h("input", {
+          type: "checkbox", role: "switch", checked: style.enabled, "data-focus": `toggle ${id}`,
+          onchange: (e) => { const on = e.target.checked; edit((s) => { s.builtin[id].enabled = on; }); },
+        }))),
+    h("fieldset", { class: "swatches", "aria-label": "Colour" }, COLORS.map((c) => h("input", {
+      type: "radio", name: "color", value: c, title: c, "aria-label": c, "data-color": c, checked: c === style.color,
+      "data-focus": `color ${c} ${key}`,
+      onchange: () => edit((s) => { find(s).color = c; }),
+    }))),
+    h("h2", {}, yours ? "Sites" : "Sites you added"),
+    ruleEditor(key, list),
+    preset && [
+      h("h2", {}, "Included sites"),
+      preset.localNetwork
+        ? h("p", { class: "quiet" }, `Includes ${LOCAL_NETWORK_NOTE}.`)
+        : h("ul", { class: "known" }, [...preset.sites].sort().map((site) => h("li", {}, site))),
+    ],
+  ].flat();
+}
+
+document.querySelector("nav").addEventListener("click", (e) => {
+  const item = e.target.closest("[data-view]");
+  if (!item) return;
+  view = item.dataset.view;
+  draw();
+  document.querySelector("main").scrollTop = 0;
+});
 
 // Redrawing between a mouse press and its release would swallow the click, for
 // example when leaving a name field by clicking a colour.
@@ -116,33 +160,35 @@ function draw() {
   drawAll();
   if (!focus) return;
   const el = document.querySelector(`[data-focus="${CSS.escape(focus)}"]`);
-  if (el && typed !== null) el.value = typed; // keep what is being typed
+  if (el && typed !== null) { // keep what is being typed
+    el.value = typed;
+    if (el.dataset.name) el.parentElement.dataset.value = typed;
+  }
   el?.focus({ preventScroll: true });
 }
 
 function drawAll() {
+  if (view[1] === ":" && !look(settings, view)) view = "general"; // deleted elsewhere
   $("custom").replaceChildren(...(settings.custom.length
-    ? settings.custom.map((g) => groupBlock(`c:${g.id}`, g, {
-        list: g.patterns,
-        count: plural(g.patterns.length, "site", "sites"),
-        extra: [h("button", { type: "button", onclick: () => edit((s) => { s.custom = s.custom.filter((x) => x.id !== g.id); }) }, "Delete group")],
-      }))
-    : [h("p", { class: "quiet" }, "You haven’t made any yet.")]));
-
+    ? settings.custom.map((g) => groupItem(`c:${g.id}`, g, g.patterns.length))
+    : [h("p", { class: "empty quiet" }, "None yet")]));
   $("builtin").replaceChildren(...BUILTINS.map((g) => {
     const s = settings.builtin[g.id];
-    return groupBlock(`b:${g.id}`, s, {
-      list: s.extra, off: !s.enabled,
-      count: g.localNetwork ? "Private addresses" : plural(g.sites.length + s.extra.length, "site", "sites"),
-      extra: [
-        h("p", { class: "known quiet" }, g.localNetwork ? `Includes ${LOCAL_NETWORK_NOTE}.` : `Includes ${g.sites.join(", ")}.`),
-        h("button", { type: "button", "data-focus": `toggle ${g.id}`, onclick: () => edit((x) => { x.builtin[g.id].enabled = !s.enabled; }) },
-          s.enabled ? "Turn this group off" : "Turn this group on"),
-      ],
-    });
+    return groupItem(`b:${g.id}`, s, g.sites.length + s.extra.length, !s.enabled);
   }));
+  for (const item of document.querySelectorAll("nav [data-view]")) {
+    if (item.dataset.view === view) item.setAttribute("aria-current", "page");
+    else item.removeAttribute("aria-current");
+  }
 
-  $("never").replaceChildren(...ruleEditor("never", settings.never).flat());
+  const isGroup = view[1] === ":";
+  $("general").hidden = view !== "general";
+  $("never").hidden = view !== "never";
+  $("backup-view").hidden = view !== "backup";
+  $("group").hidden = !isGroup;
+  $("group").dataset.color = isGroup ? look(settings, view).color : "";
+  $("group").replaceChildren(...(isGroup ? groupPanel(view).flat(2).filter(Boolean) : []));
+  $("never-rules").replaceChildren(...(view === "never" ? ruleEditor("never", settings.never) : []));
   $("auto").checked = settings.auto;
   $("collapse").checked = settings.collapseOthers;
   $("learn").checked = settings.learn;
@@ -155,14 +201,13 @@ function drawAll() {
 
 async function addGroup(site = "") {
   const id = newId();
-  open.add(`c:${id}`);
+  view = `c:${id}`;
   await edit((s) => {
     const used = new Set(s.custom.map((g) => g.color));
     s.custom.push({ id, title: "New group", color: COLORS.find((c) => !used.has(c)) ?? "blue", patterns: [] });
     if (site) assignRule(s, site, `c:${id}`);
   });
   const name = document.querySelector(`[data-name="c:${id}"]`);
-  name?.scrollIntoView({ block: "center" });
   name?.select();
 }
 $("add").addEventListener("click", () => addGroup());

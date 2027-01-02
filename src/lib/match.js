@@ -65,6 +65,12 @@ export function siteLabel(site) {
   }
 }
 
+/** The same for a full host: "en.wikipedia.org" stays as it is. */
+export function hostLabel(host) {
+  const site = siteOf(host);
+  return host.slice(0, host.length - site.length) + siteLabel(site);
+}
+
 export function parseAddress(url) {
   if (!url) return null;
   let u;

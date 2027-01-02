@@ -8,11 +8,11 @@ A Firefox extension that sorts tabs into Firefox's own colour-coded tab groups. 
 
 | Vertical tabs | Toolbar button |
 | :---: | :---: |
-| <img src="docs/images/vertical-tabs.png" width="243" alt="Vertical tabs, with a coloured label and line for each group"> | <img src="docs/images/popup.png" width="322" alt="The popup: the current site's group, a menu to change it, and buttons to sort this window, sort all windows or ungroup"> |
+| <img src="docs/images/vertical-tabs.png" width="243" alt="Vertical tabs, with a coloured label and line for each group"> | <img src="docs/images/popup.png" width="318" alt="The popup: the current site, its group, a menu to change it, and buttons to sort or ungroup"> |
 
-The settings page, with a group of your own at the top left:
+The settings page, with one of your own groups open:
 
-![The settings page, with group names, colours and sites on the left and options on the right](docs/images/settings.png)
+![The settings page, with the groups listed like vertical tabs on the left and the chosen group beside them](docs/images/settings.png)
 
 The pictures use sample pages.
 
@@ -53,7 +53,7 @@ Remembered sites are marked in the settings, where you can remove them one by on
 
 ## Sorting by hand
 
-Click the toolbar button for **Sort this window**, **Sort all windows** or **Ungroup this window**. `Alt+Shift+G` sorts the current window, and so does the tab right-click menu.
+Click the toolbar button for **Sort this window**, **Sort all windows** or **Ungroup**, which ungroups the current window. `Alt+Shift+G` sorts the current window, and so does the tab right-click menu.
 
 Ungrouping can't restore the order tabs had before sorting.
 

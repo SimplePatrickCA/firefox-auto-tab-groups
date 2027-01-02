@@ -1,5 +1,5 @@
 import { BUILTINS } from "./lib/groups.js";
-import { compile, decideAll, parseAddress, parsePattern, siteLabel } from "./lib/match.js";
+import { compile, decideAll, parseAddress, hostLabel, parsePattern, siteLabel } from "./lib/match.js";
 import { load, look, ruleLists, save } from "./lib/settings.js";
 import { chip, h, plural } from "./ui.js";
 
@@ -25,11 +25,11 @@ async function draw() {
   const tabs = await browser.tabs.query({ windowId });
   const d = decideAll(tabs, compile(settings)).get(tab.id);
   const style = look(settings, d.key) ?? (d.how === "site" && { title: siteLabel(d.site), color: "grey" });
-  $("where").replaceChildren(
-    ...(style
-      ? [`${siteLabel(addr.host)} belongs in `, chip(style.title, d.how === "site" ? undefined : style.color), h("span", { class: "quiet" }, settings.learned.includes(d.rule) ? "You dragged this site here before." : WHY[d.how])]
-      : [`${siteLabel(addr.host)} stays out of groups`]),
-  );
+  $("host").textContent = hostLabel(addr.host);
+  $("where").replaceChildren(...(style
+    ? [chip(style.title, d.how === "site" ? undefined : style.color),
+        h("span", { class: "quiet" }, settings.learned.includes(d.rule) ? "You dragged this site here before." : WHY[d.how])]
+    : [h("span", { class: "quiet" }, d.how === "never" ? "You keep this site out of groups." : "This site stays out of groups.")]));
 
   const host = addr.host + (addr.port && `:${addr.port}`);
   const choices = [...new Set([host, addr.site])];
@@ -54,7 +54,7 @@ async function draw() {
   $("scope").replaceChildren(...choices.map((c, i) =>
     h("label", {},
       h("input", { type: "radio", name: "scope", checked: c === scope, onchange: () => { scope = c; draw(); } }),
-      i === 0 ? `Only ${siteLabel(c)}` : `All of ${siteLabel(c)}`)));
+      i === 0 ? `Only ${c === addr.host ? hostLabel(c) : c}` : `All of ${siteLabel(c)}`)));
 }
 
 const send = (msg) => browser.runtime.sendMessage({ windowId, ...msg });
