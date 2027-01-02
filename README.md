@@ -8,7 +8,7 @@ A Firefox extension that sorts tabs into Firefox's own colour-coded tab groups. 
 
 | Vertical tabs | Toolbar button |
 | :---: | :---: |
-| <img src="docs/images/vertical-tabs.png" width="243" alt="Vertical tabs, with a coloured label and line for each group"> | <img src="docs/images/popup.png" width="318" alt="The popup: the current site, its group, a menu to change it, and buttons to sort or ungroup"> |
+| <img src="docs/images/vertical-tabs.png" width="243" alt="Vertical tabs, with a coloured label and line for each group"> | <img src="docs/images/popup.png" width="319" alt="The popup: the current site, its group, a menu to change it, the type or website switch, and buttons to sort or ungroup"> |
 
 The settings page, with one of your own groups open:
 
@@ -18,16 +18,29 @@ The pictures use sample pages.
 
 Needs Firefox 142 or later on desktop. Tested on Firefox 162.0.2 and ESR 153.9.0 (Linux).
 
+## By type or by website
+
+When you install it, the extension asks how your tabs should be sorted. Nothing moves until you choose.
+
+![The question asked after installing, with the same five tabs sorted by type and by website](docs/images/choose.png)
+
+- **By type:** similar websites share a group, such as Shopping or News.
+- **By website:** every website gets its own group, such as youtube.com. All of a website's subdomains go together.
+
+Switch at any time in the toolbar popup or the settings. Every open tab in every window is sorted again straight away. Pinned tabs and groups you made in Firefox stay as they are. Groups you make in the settings work both ways.
+
+If you had the extension before version 1.4.0, it keeps sorting by type until you change it.
+
 ## How a tab gets its group
 
-The first match wins:
+By website, your own rules come first, and every other website gets its own group. By type, the first match wins:
 
 1. **Your rules.** Sites you added to any group, or to "Never group". The most specific address wins.
 2. **Built-in groups.** 17 groups with about 600 known sites, plus private addresses for "Local network".
 3. **A guess.** Words in the address and page title are compared with a built-in word list (English, with a few Czech words).
 4. **The site itself.** Several tabs of one site get their own group.
 
-Groups 1 to 3 appear with their first tab. A group for a single site needs two, so stray tabs don't each get a group. You can raise the number of tabs needed in the settings. Sites you added yourself never wait.
+Groups 1 to 3 appear with their first tab. A group for a single site needs two, so stray tabs don't each get a group. You can raise the number of tabs needed in the settings. When sorting by website, one tab is enough unless you raise it. Sites you added yourself never wait.
 
 ## What it leaves alone
 

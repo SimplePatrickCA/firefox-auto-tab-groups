@@ -10,6 +10,24 @@
   <script type="module" src="options.js"></script>
 </head>
 <body>
+  <section id="welcome" hidden>
+    <img src="icons/icon.svg" width="56" height="56" alt="">
+    <h1>How should your tabs be sorted?</h1>
+    <p class="quiet">Here are the same five tabs, sorted both ways. Your open tabs are sorted as soon as you pick one.</p>
+    <div class="choices">
+      <button type="button" data-sort="type">
+        <span class="label">By type</span>
+        <span class="quiet">Shopping, news, banking</span>
+        <span class="preview" id="by-type"></span>
+      </button>
+      <button type="button" data-sort="site">
+        <span class="label">By website</span>
+        <span class="quiet">YouTube, Google, Wikipedia</span>
+        <span class="preview" id="by-site"></span>
+      </button>
+    </div>
+    <p class="quiet">You can switch at any time from the toolbar button. Groups you make yourself work with both.</p>
+  </section>
   <nav aria-label="Settings">
     <p class="brand"><img src="icons/icon.svg" width="28" height="28" alt=""> Local Tab Groups</p>
     <div>
@@ -20,7 +38,7 @@
     <h2>Your groups</h2>
     <div id="custom"></div>
     <button class="item" id="add">New group</button>
-    <h2>Built-in groups</h2>
+    <h2 id="builtin-title">Built-in groups</h2>
     <div id="builtin"></div>
   </nav>
 
@@ -35,13 +53,21 @@
 
       <div class="rows">
         <div class="row">
+          <span class="name-of" id="sort-label">Sort tabs by</span>
+          <div class="segments" role="radiogroup" aria-labelledby="sort-label" aria-describedby="sort-help">
+            <label><input type="radio" name="sortBy" value="type"><span>Type</span></label>
+            <label><input type="radio" name="sortBy" value="site"><span>Website</span></label>
+          </div>
+          <p class="quiet" id="sort-help"></p>
+        </div>
+        <div class="row">
           <label for="auto">Group tabs automatically</label>
           <input type="checkbox" role="switch" id="auto">
         </div>
         <div class="row">
           <label for="learn">Remember where I drag tabs</label>
           <input type="checkbox" role="switch" id="learn" aria-describedby="learn-help">
-          <p class="quiet" id="learn-help">A site goes to the group you dragged it into last time. Sites on a built-in list take two drags, and addresses you typed yourself never change. Nothing is remembered from private windows. For a group you made in Firefox, first add one here with the same name.</p>
+          <p class="quiet" id="learn-help"></p>
           <p id="forget-line"><button type="button" id="forget"></button></p>
         </div>
         <div class="row">
@@ -51,7 +77,7 @@
         <div class="row">
           <label for="min">Tabs needed to start a group</label>
           <input type="number" id="min" min="1" max="10" aria-describedby="min-help">
-          <p class="quiet" id="min-help">Sites you added yourself never wait. A group for a single site always needs at least two.</p>
+          <p class="quiet" id="min-help"></p>
         </div>
       </div>
 

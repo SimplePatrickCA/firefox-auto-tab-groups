@@ -6,11 +6,16 @@ import { parsePattern } from "./match.js";
 
 const MOST_LEARNED = 300;
 
+// "type" uses the built-in groups (Shopping, News…). "site" gives every website
+// a group of its own. Until someone picks one it is null, and nothing is sorted
+// automatically.
+export const SORTS = ["type", "site"];
 export const FALLBACKS = ["guess-site", "guess", "site", "none"];
 
 export function defaults() {
   return {
-    version: 2,
+    version: 3,
+    sortBy: null,
     auto: true,
     fallback: "guess-site",
     minTabs: 1,
@@ -41,7 +46,9 @@ export function normalize(raw) {
   if (raw.version === 1 && raw.minTabs === 2) raw = { ...raw, minTabs: d.minTabs };
   const seen = new Set();
   const settings = {
-    version: 2,
+    version: 3,
+    // Before version 3 tabs were always sorted by type.
+    sortBy: SORTS.includes(raw.sortBy) ? raw.sortBy : (raw.version ?? 0) < 3 ? "type" : null,
     auto: bool(raw.auto, d.auto),
     fallback: FALLBACKS.includes(raw.fallback) ? raw.fallback : d.fallback,
     minTabs: Number.isInteger(raw.minTabs) && raw.minTabs >= 1 && raw.minTabs <= 10 ? raw.minTabs : d.minTabs,

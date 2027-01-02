@@ -8,6 +8,12 @@
   <script type="module" src="popup.js"></script>
 </head>
 <body>
+  <section id="choose" hidden>
+    <h1>How should your tabs be sorted?</h1>
+    <button type="button" data-sort="type"><b>By type</b> <span class="quiet">Shopping, news, banking</span></button>
+    <button type="button" data-sort="site"><b>By website</b> <span class="quiet">YouTube, Google, Wikipedia</span></button>
+  </section>
+
   <section id="site" hidden>
     <h1 id="host"></h1>
     <p id="where"></p>
@@ -17,6 +23,13 @@
   </section>
 
   <section class="sorting">
+    <div class="by">
+      <span id="by-label">Sort by</span>
+      <div class="segments" role="radiogroup" aria-labelledby="by-label">
+        <label><input type="radio" name="sortBy" value="type"><span>Type</span></label>
+        <label><input type="radio" name="sortBy" value="site"><span>Website</span></label>
+      </div>
+    </div>
     <button class="main" id="sort">Sort this window</button>
     <button id="sort-all">Sort all windows</button>
     <button id="ungroup">Ungroup</button>

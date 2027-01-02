@@ -10,10 +10,10 @@ const NONE = -1;
  *            groups missing from it were made by hand and are left alone
  * held       Set of tab ids the user placed by hand
  * dirty      Set of tab ids that just changed, or null to sort everything
- * minTabs    how many tabs start a group. Groups for a single site always wait
- *            for two, or every stray tab would get a group of its own
+ * minTabs    how many tabs start a group
+ * minSiteTabs  the same for groups that hold a single site
  */
-export function plan({ tabs, groupKeys, held, dirty, rules, minTabs }) {
+export function plan({ tabs, groupKeys, held, dirty, rules, minTabs, minSiteTabs }) {
   const all = dirty === null;
   const decisions = decideAll(tabs, rules);
   const current = (t) => (t.groupId === NONE ? null : groupKeys.get(t.groupId) ?? "foreign");
@@ -76,7 +76,7 @@ export function plan({ tabs, groupKeys, held, dirty, rules, minTabs }) {
   const staying = new Set();
   for (const [key, list] of wanted) {
     if (!all && !list.some((t) => dirty.has(t.id))) continue;
-    const needed = key.startsWith("s:") ? Math.max(2, minTabs) : minTabs;
+    const needed = key.startsWith("s:") ? minSiteTabs : minTabs;
     const enough = list.length >= needed || list.some((t) => decisions.get(t.id).how === "yours");
     let groupId = existing.get(key) ?? null;
     if (groupId === null && !enough) continue;

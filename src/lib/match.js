@@ -299,7 +299,8 @@ export function compile(settings) {
   for (const g of settings.custom) add(g.patterns, `c:${g.id}`);
   const builtin = ruleSet();
   const enabled = new Set();
-  for (const g of BUILTINS) {
+  const bySite = settings.sortBy === "site";
+  for (const g of bySite ? [] : BUILTINS) {
     const s = settings.builtin[g.id];
     if (!s.enabled) continue;
     enabled.add(g.id);
@@ -307,7 +308,7 @@ export function compile(settings) {
     for (const pat of BUILTIN_PATTERNS.get(g.id)) addRule(builtin, { pat, key: `b:${g.id}` });
   }
   add(settings.never, null);
-  return { yours, builtin, enabled, fallback: settings.fallback };
+  return { yours, builtin, enabled, fallback: bySite ? "site" : settings.fallback };
 }
 
 function mostSpecific(rules, addr, title) {
