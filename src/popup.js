@@ -27,7 +27,7 @@ async function draw() {
   const style = look(settings, d.key) ?? (d.how === "site" && { title: siteLabel(d.site), color: "grey" });
   $("where").replaceChildren(
     ...(style
-      ? [`${siteLabel(addr.host)} belongs in `, chip(style.title, d.how === "site" ? undefined : style.color), h("span", { class: "quiet" }, WHY[d.how])]
+      ? [`${siteLabel(addr.host)} belongs in `, chip(style.title, d.how === "site" ? undefined : style.color), h("span", { class: "quiet" }, settings.learned.includes(d.rule) ? "You dragged this site here before." : WHY[d.how])]
       : [`${siteLabel(addr.host)} stays out of groups`]),
   );
 

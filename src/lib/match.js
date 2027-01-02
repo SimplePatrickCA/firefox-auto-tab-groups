@@ -17,8 +17,21 @@ export const isIPv4 = (host) =>
   /^\d{1,3}(\.\d{1,3}){3}$/.test(host) && host.split(".").every((n) => Number(n) < 256);
 const isIP = (host) => host.startsWith("[") || isIPv4(host);
 
+// The same few hosts come up again and again, so remember their suffixes.
+const suffixes = new Map();
+
 /** The public suffix of a hostname: "co.uk" for "news.bbc.co.uk". */
 function suffixOf(host) {
+  let suffix = suffixes.get(host);
+  if (suffix === undefined) {
+    suffix = findSuffix(host);
+    if (suffixes.size >= 2000) suffixes.clear();
+    suffixes.set(host, suffix);
+  }
+  return suffix;
+}
+
+function findSuffix(host) {
   const labels = host.split(".");
   if (labels.length < 2) return "";
   const known = globalThis.browser?.publicSuffix?.getKnownSuffix?.(host);
@@ -129,7 +142,9 @@ export function parsePattern(line) {
   let host = hostPort.replace(/^\*\./, "").replace(/^\.+|\.+$/g, "").replace(/^www\./, "");
   if (!host || host === "*") return { error: "Add a site name, such as example.com." };
 
-  if (!host.includes("*")) {
+  if (/^[a-z][a-z0-9-]*(\.[a-z0-9-]+)*\.[a-z]+$/.test(host) && !host.includes("xn--")) {
+    // An ordinary name needs no further checks. This is nearly every rule.
+  } else if (!host.includes("*")) {
     try {
       host = new URL(`http://${host}`).hostname; // also converts é, ř… to punycode
     } catch {
@@ -253,23 +268,37 @@ export function guessCategory(pages, enabledIds) {
 
 const BUILTIN_PATTERNS = new Map(BUILTINS.map((g) => [g.id, g.sites.map(parsePattern)]));
 
+// Rules for a named host are found by looking the host up, so the number of
+// rules hardly matters. Only the few with wildcards or words are tried in turn.
+const ruleSet = () => ({ byHost: new Map(), others: [] });
+
+function addRule(set, rule) {
+  if (rule.pat.type !== "domain") {
+    set.others.push(rule);
+    return;
+  }
+  const same = set.byHost.get(rule.pat.host);
+  if (same) same.push(rule);
+  else set.byHost.set(rule.pat.host, [rule]);
+}
+
 export function compile(settings) {
-  const yours = [];
+  const yours = ruleSet();
   const add = (lines, key) => {
     for (const line of lines) {
       const pat = parsePattern(line);
-      if (!pat.error) yours.push({ pat, key });
+      if (!pat.error) addRule(yours, { pat, key });
     }
   };
   for (const g of settings.custom) add(g.patterns, `c:${g.id}`);
-  const builtin = [];
+  const builtin = ruleSet();
   const enabled = new Set();
   for (const g of BUILTINS) {
     const s = settings.builtin[g.id];
     if (!s.enabled) continue;
     enabled.add(g.id);
     add(s.extra, `b:${g.id}`);
-    for (const pat of BUILTIN_PATTERNS.get(g.id)) builtin.push({ pat, key: `b:${g.id}` });
+    for (const pat of BUILTIN_PATTERNS.get(g.id)) addRule(builtin, { pat, key: `b:${g.id}` });
   }
   add(settings.never, null);
   return { yours, builtin, enabled, fallback: settings.fallback };
@@ -277,9 +306,14 @@ export function compile(settings) {
 
 function mostSpecific(rules, addr, title) {
   let hit = null;
-  for (const r of rules) {
+  const consider = (r) => {
     if ((!hit || r.pat.rank > hit.pat.rank) && matches(r.pat, addr, title)) hit = r;
+  };
+  // a.b.example.com, then b.example.com, example.com and com
+  for (let host = addr.host; host; host = host.includes(".") ? host.slice(host.indexOf(".") + 1) : "") {
+    rules.byHost.get(host)?.forEach(consider);
   }
+  rules.others.forEach(consider);
   return hit;
 }
 

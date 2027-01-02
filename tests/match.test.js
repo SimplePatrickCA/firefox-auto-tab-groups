@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BUILTINS } from "../src/lib/groups.js";
-import { compile, decide, decideAll, parsePattern, siteOf } from "../src/lib/match.js";
+import { learnDrag, ruleFor, unlearnDrag } from "../src/lib/learn.js";
+import { compile, decide, decideAll, matches, parseAddress, parsePattern, siteOf } from "../src/lib/match.js";
 import { assignRule, defaults, normalize } from "../src/lib/settings.js";
 import { plan } from "../src/lib/plan.js";
 
@@ -170,4 +171,78 @@ test("your own sites group from the first tab", () => {
   const settings = defaults();
   assignRule(settings, "alone.example", "b:docs");
   assert.equal(P([T(1, "https://alone.example")], { settings, minTabs: 5 }).moves.length, 1);
+});
+
+// ---- learning from dragged tabs
+const drag = (s, leaning, url, key, title = "") => learnDrag({
+  settings: s, leaning, key, host: ruleFor(parseAddress(url)), decision: at(url, title, s),
+});
+
+test("one drag teaches a site that is on no list", () => {
+  const s = defaults(), lean = {};
+  assert.equal(drag(s, lean, "https://www.solo.example/a", "b:food"), "learned");
+  is("https://solo.example/other", "b:food", "", s);
+  assert.deepEqual(s.learned, ["solo.example"]);
+  assert.equal(drag(s, lean, "https://solo.example/a", "b:food"), null);
+  assert.equal(drag(s, lean, "https://solo.example/a", "b:games"), "learned");
+  is("https://solo.example/", "b:games", "", s);
+  assert.deepEqual(normalize(s), s);
+});
+
+test("a wrong guess is corrected by one drag", () => {
+  const s = defaults();
+  is("https://shop.example.com/", "b:shopping", "", s);
+  assert.equal(drag(s, {}, "https://shop.example.com/", "b:games"), "learned");
+  is("https://shop.example.com/x", "b:games", "", s);
+});
+
+test("a listed site takes two drags to the same group", () => {
+  const s = defaults(), lean = {};
+  assert.equal(drag(s, lean, "https://github.com/a", "b:docs"), "leaning");
+  is("https://github.com/a", "b:dev", "", s);
+  assert.equal(drag(s, lean, "https://github.com/a", "b:games"), "leaning");
+  assert.equal(drag(s, lean, "https://github.com/b", "b:games"), "learned");
+  is("https://github.com/a", "b:games", "", s);
+  assert.deepEqual(lean, {});
+});
+
+test("typed rules, single-site groups and hand-made groups teach nothing", () => {
+  const s = defaults();
+  assignRule(s, "solo.example", "b:docs");
+  assignRule(s, "private.example", "never");
+  for (const u of ["https://solo.example/", "https://a.solo.example/", "https://private.example/"]) assert.equal(drag(s, {}, u, "b:food"), null);
+  assert.equal(drag(s, {}, "https://other.example/", "s:foo.example"), null);
+  assert.equal(drag(s, {}, "https://other.example/", undefined), null);
+  assert.deepEqual(s.learned, []);
+});
+
+test("dragging back out forgets only what dragging taught", () => {
+  const s = defaults();
+  drag(s, {}, "https://solo.example/", "b:food");
+  const out = (url, key) => unlearnDrag({ settings: s, key, host: ruleFor(parseAddress(url)), decision: at(url, "", s) });
+  assert.equal(out("https://github.com/", "b:dev"), false);
+  assert.equal(out("https://solo.example/", "b:food"), true);
+  is("https://solo.example/", "s:solo.example", "", s);
+});
+
+test("ports are learned separately, and the list has a limit", () => {
+  const s = defaults(), lean = {};
+  for (let i = 0; i < 2; i++) drag(s, lean, "http://10.0.0.5:3000/", "b:docs");
+  is("http://10.0.0.5:3000/x", "b:docs", "", s);
+  is("http://10.0.0.5:8006/", "b:lan", "", s);
+  for (let i = 0; i < 320; i++) drag(s, lean, `https://s${i}.example/`, "b:food");
+  assert.equal(s.learned.length, 300);
+  is("https://s0.example/", "s:s0.example", "", s);
+  is("https://s319.example/", "b:food", "", s);
+});
+
+test("looking rules up by host gives the same answers as trying each one", () => {
+  const rules = compile(defaults());
+  const everything = [...rules.builtin.byHost.values()].flat().concat(rules.builtin.others);
+  for (const { pat } of everything) {
+    const url = `https://x.${(pat.host ?? "").replace("*", "com")}${pat.path ?? ""}`;
+    const addr = parseAddress(url);
+    const best = everything.filter((r) => matches(r.pat, addr, "")).sort((a, b) => b.pat.rank - a.pat.rank)[0];
+    assert.equal(at(url).key, best.key, url);
+  }
 });

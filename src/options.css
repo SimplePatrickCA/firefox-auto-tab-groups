@@ -40,6 +40,8 @@ details.off summary .chip { background: none; color: var(--quiet); box-shadow: i
 fieldset#fallback { border: 0; margin: 0; padding: 0; }
 #fallback legend { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
 .check { display: flex; gap: 10px; align-items: baseline; padding: 4px 0; }
+.note { margin: 0 0 8px 26px; }
+.rules .from { flex: none; padding-left: 10px; }
 .line { display: block; padding: 4px 0; }
 #min { width: 64px; margin: 0 4px; }
 #try { margin-top: 6px; }
