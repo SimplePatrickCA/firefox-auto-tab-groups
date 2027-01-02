@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
-  <rect x="4" y="5" width="22" height="10" rx="3" fill="#cd4208"/>
-  <rect x="4" y="17" width="4" height="9" rx="2" fill="#cd4208"/>
-  <rect x="12" y="18" width="32" height="7" rx="2.5" fill="#949297"/>
-  <rect x="4" y="29" width="16" height="10" rx="3" fill="#5a87fd"/>
-  <rect x="4" y="41" width="4" height="5" rx="2" fill="#5a87fd"/>
-  <rect x="12" y="41" width="26" height="5" rx="2" fill="#949297"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <linearGradient id="f" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffa23e"/><stop offset="1" stop-color="#ff5f2e"/></linearGradient>
+  <linearGradient id="p" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f0529f"/><stop offset="1" stop-color="#b8329f"/></linearGradient>
+  <linearGradient id="u" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#6a86ff"/><stop offset="1" stop-color="#3a50e6"/></linearGradient>
+  <path fill="url(#u)" d="M66 8H94A26 26 0 0 1 120 34V62A26 26 0 0 1 94 88H47A7 7 0 0 1 40 81V34A26 26 0 0 1 66 8z"/>
+  <path fill="url(#p)" d="M50 24H78A26 26 0 0 1 104 50V78A26 26 0 0 1 78 104H31A7 7 0 0 1 24 97V50A26 26 0 0 1 50 24z"/>
+  <path fill="url(#f)" d="M34 40H62A26 26 0 0 1 88 66V94A26 26 0 0 1 62 120H15A7 7 0 0 1 8 113V66A26 26 0 0 1 34 40z"/>
 </svg>
