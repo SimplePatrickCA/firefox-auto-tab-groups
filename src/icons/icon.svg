@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
   <linearGradient id="f" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffa23e"/><stop offset="1" stop-color="#ff5f2e"/></linearGradient>
   <linearGradient id="p" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f0529f"/><stop offset="1" stop-color="#b8329f"/></linearGradient>
   <linearGradient id="u" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#6a86ff"/><stop offset="1" stop-color="#3a50e6"/></linearGradient>
