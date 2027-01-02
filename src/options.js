@@ -167,7 +167,47 @@ function draw() {
   el?.focus({ preventScroll: true });
 }
 
+// The same tabs sorted both ways, for the welcome screen.
+const EXAMPLE = {
+  type: [["Shopping", "orange", "USB-C cable", "Desk lamp"], ["Video & music", "red", "How to fix a tap", "Concert film", "Album of the week"]],
+  site: [["amazon.com", "green", "USB-C cable"], ["ikea.com", "blue", "Desk lamp"], ["youtube.com", "red", "How to fix a tap", "Concert film"], ["spotify.com", "purple", "Album of the week"]],
+};
+for (const [sort, sets] of Object.entries(EXAMPLE)) {
+  $(`by-${sort}`).append(...sets.map(([title, color, ...tabs]) =>
+    h("span", { class: "set", "data-color": color }, chip(title, color), h("span", { class: "tabs" }, tabs.map((t) => h("span", {}, t))))));
+}
+
+async function chooseSort(sortBy) {
+  await edits;
+  const { moved } = await browser.runtime.sendMessage({ type: "chooseSort", sortBy });
+  settings = await load();
+  draw();
+  $("sorted").textContent = moved ? `Sorted by ${sortBy === "site" ? "website" : "type"}. Moved ${plural(moved, "tab", "tabs")}.` : "Everything is already in place.";
+}
+for (const button of document.querySelectorAll("[data-sort]")) {
+  button.addEventListener("click", () => chooseSort(button.dataset.sort));
+}
+for (const radio of document.querySelectorAll("[name=sortBy]")) {
+  radio.addEventListener("change", () => chooseSort(radio.value));
+}
+
 function drawAll() {
+  document.body.classList.toggle("asking", !settings.sortBy);
+  $("welcome").hidden = Boolean(settings.sortBy);
+  const bySite = settings.sortBy === "site";
+  if (bySite && view.startsWith("b:")) view = "general";
+  $("builtin").hidden = $("builtin-title").hidden = $("fallback").hidden = bySite;
+  for (const r of document.querySelectorAll("[name=sortBy]")) r.checked = r.value === settings.sortBy;
+  $("sort-help").textContent = bySite
+    ? "Every website gets its own group. Switching sorts all your open tabs again."
+    : "Similar websites share a group, such as Shopping or News. Switching sorts all your open tabs again.";
+  $("learn-help").textContent = `${bySite
+    ? "A website goes to the group of yours you dragged it into last time. Addresses you typed yourself never change."
+    : "A site goes to the group you dragged it into last time. Sites on a built-in list take two drags, and addresses you typed yourself never change."
+  } Nothing is remembered from private windows. For a group you made in Firefox, first add one here with the same name.`;
+  $("min-help").textContent = bySite
+    ? "Raise this to keep websites with only a tab or two out of groups."
+    : "Sites you added yourself never wait. A group for a single site always needs at least two.";
   if (view[1] === ":" && !look(settings, view)) view = "general"; // deleted elsewhere
   $("custom").replaceChildren(...(settings.custom.length
     ? settings.custom.map((g) => groupItem(`c:${g.id}`, g, g.patterns.length))
@@ -239,7 +279,7 @@ function tryAddress() {
     yours: settings.learned.includes(d.rule) ? " because you dragged it there before" : ` because you added ${d.rule}`,
     builtin: d.rule ? ` because it includes ${d.rule}` : " because it’s a private address",
     guess: ", a guess from the address. The page title may change it.",
-    site: settings.fallback === "guess-site" && d.site !== "file:"
+    site: settings.sortBy !== "site" && settings.fallback === "guess-site" && d.site !== "file:"
       ? ", its own group, unless the page title suggests a category." : ", its own group.",
   }[d.how];
   if (style) return $("tried").replaceChildren("Goes in ", chip(style.title, style.color), why);
@@ -277,7 +317,7 @@ $("file").addEventListener("change", async () => {
 });
 $("reset").addEventListener("click", async () => {
   if (!confirm("Restore the default settings? This deletes your own groups and every site you added.")) return;
-  await edit((s) => { Object.assign(s, defaults()); });
+  await edit((s) => { Object.assign(s, defaults(), { sortBy: s.sortBy }); });
   await browser.storage.local.remove("leaning");
   $("backup").textContent = "Defaults restored.";
 });

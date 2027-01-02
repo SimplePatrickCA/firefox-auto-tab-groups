@@ -10,8 +10,14 @@ label[for="target"] { display: block; margin-bottom: 6px; font-weight: 500; }
 #scope input { margin: 0; flex: none; }
 .sorting { display: grid; grid-template-columns: 3fr 2fr; gap: 8px; }
 .sorting button { padding-inline: 8px; }
-#sort, #result { grid-column: 1 / -1; }
+.by { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-weight: 500; }
+.by, #sort, #result { grid-column: 1 / -1; }
 #result:empty { display: none; }
+#choose { display: grid; gap: 8px; }
+#choose h1 { margin-bottom: 6px; }
+#choose button { padding: 10px 14px; text-align: start; font-weight: 400; }
+#choose button span { display: block; font-size: 13px; }
+body.asking > section:not(#choose) { display: none; }
 footer { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; padding: 8px 8px 8px 16px; background: var(--strip); }
 footer label { display: flex; gap: 10px; align-items: center; }
 #settings { display: flex; gap: 8px; align-items: center; padding-inline: 10px; }

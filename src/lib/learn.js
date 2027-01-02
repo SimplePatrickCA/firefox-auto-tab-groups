@@ -17,7 +17,9 @@ export const ruleFor = (addr) =>
  *   null       nothing to remember
  */
 export function learnDrag({ settings, leaning, host, key, decision }) {
-  if (!/^[cb]:/.test(key ?? "") || decision.key === key) return null;
+  // Built-in groups aren't used when sorting by website.
+  const canTeach = settings.sortBy === "site" ? /^c:/ : /^[cb]:/;
+  if (!canTeach.test(key ?? "") || decision.key === key) return null;
   const typed = (decision.how === "yours" || decision.how === "never") && !settings.learned.includes(decision.rule);
   if (typed) return null;
   if (decision.how === "builtin" && leaning[host] !== key) {

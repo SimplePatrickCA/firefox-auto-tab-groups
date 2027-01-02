@@ -18,6 +18,10 @@ const WHY = {
 };
 
 async function draw() {
+  const bySite = settings.sortBy === "site";
+  document.body.classList.toggle("asking", !settings.sortBy);
+  $("choose").hidden = Boolean(settings.sortBy);
+  for (const r of document.querySelectorAll("[name=sortBy]")) r.checked = r.value === settings.sortBy;
   $("auto").checked = settings.auto;
   $("site").hidden = !addr || addr.file;
   if (!addr || addr.file) return;
@@ -28,13 +32,15 @@ async function draw() {
   $("host").textContent = hostLabel(addr.host);
   $("where").replaceChildren(...(style
     ? [chip(style.title, d.how === "site" ? undefined : style.color),
-        h("span", { class: "quiet" }, settings.learned.includes(d.rule) ? "You dragged this site here before." : WHY[d.how])]
+        h("span", { class: "quiet" }, settings.learned.includes(d.rule) ? "You dragged this site here before."
+          : bySite && d.how === "site" ? "Every website gets its own group." : WHY[d.how])]
     : [h("span", { class: "quiet" }, d.how === "never" ? "You keep this site out of groups." : "This site stays out of groups.")]));
 
   const host = addr.host + (addr.port && `:${addr.port}`);
   const choices = [...new Set([host, addr.site])];
   const rules = choices.map((c) => parsePattern(c).text);
-  const saved = ruleLists(settings).flatMap(([key, list]) =>
+  const lists = ruleLists(settings).filter(([key]) => !(bySite && key.startsWith("b:")));
+  const saved = lists.flatMap(([key, list]) =>
     rules.flatMap((r, i) => (list.includes(r) ? [{ key, choice: choices[i] }] : [])));
   scope ??= saved[0]?.choice ?? host;
   const target = saved.find((s) => s.choice === scope)?.key ?? "auto";
@@ -46,7 +52,7 @@ async function draw() {
     ...(settings.custom.length
       ? [h("optgroup", { label: "Your groups" }, settings.custom.map((g) => option(`c:${g.id}`, g.title)))]
       : []),
-    h("optgroup", { label: "Built-in groups" }, BUILTINS.map((g) => option(`b:${g.id}`, settings.builtin[g.id].title))),
+    ...(bySite ? [] : [h("optgroup", { label: "Built-in groups" }, BUILTINS.map((g) => option(`b:${g.id}`, settings.builtin[g.id].title)))]),
     h("option", { value: "new" }, "New group…"),
   );
 
@@ -77,6 +83,15 @@ $("target").addEventListener("change", async () => {
   settings = await load();
   draw();
 });
+
+async function chooseSort(sortBy) {
+  const { moved } = await send({ type: "chooseSort", sortBy });
+  settings = await load();
+  await draw();
+  $("result").textContent = moved ? `Moved ${plural(moved, "tab", "tabs")}.` : "Everything is already in place.";
+}
+for (const el of document.querySelectorAll("[data-sort]")) el.addEventListener("click", () => chooseSort(el.dataset.sort));
+for (const el of document.querySelectorAll("[name=sortBy]")) el.addEventListener("change", () => chooseSort(el.value));
 
 for (const [id, type] of [["sort", "sort"], ["sort-all", "sortAll"]]) {
   $(id).addEventListener("click", async () => {

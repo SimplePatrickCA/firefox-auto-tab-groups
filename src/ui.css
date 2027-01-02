@@ -70,6 +70,14 @@ input[role="switch"]:checked { background: var(--accent); }
 input[role="switch"]:checked::before { translate: 16px; }
 input[type="radio"] { accent-color: var(--accent); }
 
+/* Two or more choices side by side. They are radio buttons underneath. */
+.segments { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--hover); }
+.segments label { position: relative; }
+.segments input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.segments span { display: block; padding: 4px 14px; border-radius: 7px; color: var(--quiet); font-weight: 500; text-align: center; }
+.segments input:checked + span { background: var(--page); color: var(--ink); box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgb(0 0 0 / .12); }
+.segments input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+
 /* The shape of Firefox's own group labels: round, with one square corner. */
 .chip {
   display: inline-block;
@@ -92,4 +100,5 @@ input[type="radio"] { accent-color: var(--accent); }
 @media (forced-colors: active) {
   .chip, .swatches input { forced-color-adjust: none; }
   input[role="switch"] { border: 1px solid; }
+  .segments input:checked + span { outline: 2px solid; }
 }

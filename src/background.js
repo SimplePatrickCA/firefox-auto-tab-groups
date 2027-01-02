@@ -4,7 +4,7 @@ import { BUILTINS, COLORS } from "./lib/groups.js";
 import { learnDrag, ruleFor, unlearnDrag } from "./lib/learn.js";
 import { compile, decide, decideAll, parseAddress, siteLabel } from "./lib/match.js";
 import { plan } from "./lib/plan.js";
-import { assignRule, load, look, normalize, save } from "./lib/settings.js";
+import { assignRule, defaults, load, look, normalize, save } from "./lib/settings.js";
 
 const NONE = -1;
 
@@ -153,6 +153,8 @@ async function sortWindow(windowId, { dirty = null, fresh = false, adopt = false
   const held = new Set(tabs.filter((t) => t.id in memory.held).map((t) => t.id));
   const { moves, ungroup, decisions } = plan({
     tabs, groupKeys, held, dirty, rules, minTabs: settings.minTabs,
+    // When sorting by type, a lone stray tab shouldn't get a group of its own.
+    minSiteTabs: settings.sortBy === "site" ? settings.minTabs : Math.max(2, settings.minTabs),
   });
 
   let moved = 0;
@@ -242,7 +244,8 @@ function flush() {
   const batch = [...changed];
   changed.clear();
   enqueue(async () => {
-    if (!(await current()).settings.auto) return;
+    const { auto, sortBy } = (await current()).settings;
+    if (!auto || !sortBy) return;
     for (const [windowId, dirty] of batch) await sortWindow(windowId, { dirty });
   });
 }
@@ -322,9 +325,19 @@ browser.runtime.onStartup.addListener(() => {
 });
 
 browser.runtime.onInstalled.addListener(({ reason }) => {
+  if (reason === "update") keepSortingByType();
   buildMenus();
   if (reason === "install") browser.runtime.openOptionsPage();
 });
+
+/** People who had the extension before there was a choice have made it. */
+async function keepSortingByType() {
+  const { settings } = await browser.storage.local.get("settings");
+  if (settings) return;
+  const saved = normalize({ ...defaults(), sortBy: "type" });
+  sortedSave = JSON.stringify(saved); // an update moves no tabs
+  await save(saved);
+}
 
 // ----------------------------------------------------------------- settings
 
@@ -340,6 +353,10 @@ browser.storage.onChanged.addListener((changes, area) => {
   }
   listenForSwitches();
   buildMenus();
+  if (JSON.stringify(after) === sortedSave) {
+    sortedSave = null;
+    return;
+  }
   enqueue(() => applyChange(before, after));
 });
 
@@ -357,7 +374,11 @@ async function applyChange(before, after) {
   if (after.collapseOthers && !before.collapseOthers) {
     for (const w of await browser.windows.getAll()) await collapseOthers(w.id);
   }
-  if (!after.auto) return;
+  if (after.sortBy && before.sortBy !== after.sortBy) { // a loaded backup, say
+    await sortEverything();
+    return;
+  }
+  if (!after.auto || !after.sortBy) return;
   // Re-sort only the tabs whose group is different under the new rules.
   const [was, now] = [compile(before), compile(after)];
   for (const w of await browser.windows.getAll()) {
@@ -367,6 +388,22 @@ async function applyChange(before, after) {
     if (dirty.size) await sortWindow(w.id, { dirty });
   }
 }
+
+async function sortEverything() {
+  let moved = 0;
+  for (const w of await browser.windows.getAll()) moved += (await sortWindow(w.id, { fresh: true })).moved;
+  return { moved };
+}
+
+/** Changes between sorting by type and by website, and re-sorts every tab. */
+async function chooseSort({ sortBy }) {
+  const saved = normalize({ ...(await load()), sortBy });
+  sortedSave = JSON.stringify(saved);
+  cache = { settings: saved, rules: compile(saved) };
+  await save(saved);
+  return sortEverything();
+}
+let sortedSave = null; // settings whose tabs have already been sorted
 
 /** "Always put this site in…": saves the rule and moves the site's tabs now. */
 async function assign({ pattern, target, windowId }) {
@@ -414,8 +451,10 @@ function buildMenus() {
       for (const g of settings.custom) choice(`c:${g.id}`, g.title);
       item({ id: "s2", parentId: "assign", type: "separator" });
     }
-    for (const g of BUILTINS) choice(`b:${g.id}`, settings.builtin[g.id].title);
-    item({ id: "s3", parentId: "assign", type: "separator" });
+    if (settings.sortBy !== "site") {
+      for (const g of BUILTINS) choice(`b:${g.id}`, settings.builtin[g.id].title);
+      item({ id: "s3", parentId: "assign", type: "separator" });
+    }
     choice("never", "No group");
     item({ id: "new", parentId: "assign", title: "New group…" });
     item({ id: "sort", title: "Sort the tabs in this window" });
@@ -455,11 +494,8 @@ browser.commands.onCommand.addListener((name, tab) => {
 
 const actions = {
   sort: ({ windowId }) => sortWindow(windowId, { fresh: true }),
-  sortAll: async () => {
-    let moved = 0;
-    for (const w of await browser.windows.getAll()) moved += (await sortWindow(w.id, { fresh: true })).moved;
-    return { moved };
-  },
+  sortAll: sortEverything,
+  chooseSort,
   ungroup: ({ windowId }) => ungroupWindow(windowId),
   assign,
   newGroup: ({ site }) => void openNewGroup(site),

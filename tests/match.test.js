@@ -118,7 +118,7 @@ test("normalize survives junk", () => {
 
 // ---- planning
 const T = (id, url, groupId = -1, more = {}) => ({ id, url, title: "", status: "complete", pinned: false, groupId, ...more });
-const P = (tabs, o = {}) => plan({ tabs, groupKeys: new Map(), held: new Set(), dirty: null, rules: compile(o.settings ?? defaults()), minTabs: 1, ...o });
+const P = (tabs, o = {}) => plan({ tabs, groupKeys: new Map(), held: new Set(), dirty: null, rules: compile(o.settings ?? defaults()), minTabs: 1, minSiteTabs: 2, ...o });
 
 test("named groups start with one tab, single-site groups with two", () => {
   const keys = (tabs, o) => P(tabs, o).moves.map((m) => m.key);
@@ -251,4 +251,45 @@ test("hosts are shown in full", () => {
   assert.equal(hostLabel("en.wikipedia.org"), "en.wikipedia.org");
   assert.equal(hostLabel("github.com"), "github.com");
   assert.equal(hostLabel("10.0.0.5"), "10.0.0.5");
+});
+
+// ---- sorting by website
+const bySite = () => ({ ...defaults(), sortBy: "site" });
+
+test("sorting by website ignores types but not your own groups", () => {
+  const s = bySite();
+  is("https://www.youtube.com/watch", "s:youtube.com", "", s);
+  is("https://docs.google.com/x", "s:google.com", "", s);
+  is("https://en.wikipedia.org/wiki/A", "s:wikipedia.org", "", s);
+  is("https://shop.example.co.uk/", "s:example.co.uk", "Buy now: price and cart", s);
+  is("http://10.0.0.5:8006/", "s:10.0.0.5", "", s);
+  s.custom.push({ id: "w", title: "W", color: "blue", patterns: ["github.com"] });
+  s.builtin.food.extra.push("solo.example");
+  s.never.push("private.example");
+  is("https://github.com/a", "c:w", "", s);
+  is("https://solo.example/", "s:solo.example", "", s);
+  assert.equal(at("https://private.example/", "", s).how, "never");
+  s.sortBy = "type";
+  is("https://solo.example/", "b:food", "", s);
+});
+
+test("sorting by website can group a single tab", () => {
+  const moves = P([T(1, "https://youtube.com/1"), T(2, "https://github.com")], { settings: bySite(), minSiteTabs: 1 }).moves;
+  assert.deepEqual(moves.map((m) => m.key), ["s:youtube.com", "s:github.com"]);
+});
+
+test("the choice is asked once: only new installs start without one", () => {
+  assert.equal(normalize(undefined).sortBy, null);
+  assert.equal(normalize(defaults()).sortBy, null);
+  assert.equal(normalize({ version: 2, auto: true }).sortBy, "type");
+  assert.equal(normalize({ version: 3, sortBy: "site" }).sortBy, "site");
+  assert.equal(normalize({ version: 3, sortBy: "x" }).sortBy, null);
+});
+
+test("by website, only your own groups learn from drags", () => {
+  const s = bySite();
+  s.custom.push({ id: "w", title: "W", color: "blue", patterns: [] });
+  assert.equal(drag(s, {}, "https://github.com/", "b:food"), null);
+  assert.equal(drag(s, {}, "https://github.com/", "c:w"), "learned");
+  is("https://github.com/", "c:w", "", s);
 });
